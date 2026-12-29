@@ -1,121 +1,983 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Radar de Arrendamentos (Live Scraper)</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buscador Unificado de Arrendamentos (Portugal)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#020617',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+        }
+        /* Slider customizado */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            background: #1e293b;
+            height: 0.5rem;
+            border-radius: 9999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px;
+            background-color: #10b981;
+            height: 1.25rem;
+            width: 1.25rem;
+            border-radius: 9999px;
+            border: 2px solid #020617;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+        input[type="range"]::-moz-range-track {
+            background: #1e293b;
+            height: 0.5rem;
+            border-radius: 9999px;
+        }
+        input[type="range"]::-moz-range-thumb {
+            background-color: #10b981;
+            height: 1.25rem;
+            width: 1.25rem;
+            border-radius: 9999px;
+            border: 2px solid #020617;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+            transition: transform 0.15s ease;
+        }
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+    </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen p-6">
-  <div class="max-w-6xl mx-auto">
-    <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold text-emerald-400">Radar de Arrendamentos</h1>
-        <p class="text-sm text-slate-400">Busca ao vivo via Python + Playwright + FastAPI</p>
-      </div>
-      <div id="stats" class="hidden flex gap-4 text-sm">
-        <div class="bg-slate-900 border border-slate-800 px-4 py-2 rounded-lg">
-          Total: <strong id="statTotal" class="text-white">0</strong>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Container de Toasts -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Cabeçalho -->
+    <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/80 backdrop-blur-md">
+        <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
+            <div class="flex items-center gap-3">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-600 shadow-lg shadow-emerald-500/20">
+                    <i data-lucide="compass" class="h-6 w-6 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-white sm:text-xl">Buscador Unificado de Arrendamentos</h1>
+                    <p class="text-xs font-medium text-slate-400">Portugal • Busca ao Vivo (Playwright) + Lançador Inteligente</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    8 portais integrados
+                </span>
+            </div>
         </div>
-        <div class="bg-slate-900 border border-slate-800 px-4 py-2 rounded-lg">
-          Média: <strong id="statMedia" class="text-emerald-400">0€</strong>
-        </div>
-      </div>
     </header>
 
-    <!-- Filtros -->
-    <form id="searchForm" class="bg-slate-900 border border-slate-800 p-4 rounded-xl grid grid-cols-1 md:grid-cols-4 gap-3 mb-6">
-      <input id="cidade" type="text" value="aveiro" placeholder="Cidade (ex: aveiro, oliveira-do-bairro)"
-        class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+    <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
 
-      <select id="tipologia" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
-        <option value="todos">Qualquer tipologia</option>
-        <option value="T0">T0</option>
-        <option value="T1">T1</option>
-        <option value="T2" selected>T2</option>
-        <option value="T3">T3</option>
-      </select>
+        <!-- Dica Rápida -->
+        <section class="rounded-2xl border border-blue-500/20 bg-gradient-to-r from-blue-950/40 via-slate-900 to-emerald-950/30 p-4 sm:p-5">
+            <div class="flex items-start gap-3">
+                <div class="mt-0.5 rounded-lg bg-blue-500/15 p-2 text-blue-400 shrink-0">
+                    <i data-lucide="lightbulb" class="h-5 w-5"></i>
+                </div>
+                <div class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    <strong class="text-white font-semibold">Dica para ter noção real dos preços:</strong>
+                    Os valores variam bastante entre portais. Compare sempre o
+                    <span class="text-lime-400 font-medium">Idealista</span> (maior volume e filtros precisos), o
+                    <span class="text-sky-400 font-medium">Facebook Marketplace</span> (anúncios diretos com proprietários, muitas vezes mais baratos) e o
+                    <span class="text-amber-400 font-medium">Trovit</span> (agregador que puxa anúncios de vários sites menores). Você pode buscar ao vivo via API (<span class="text-purple-400 font-medium">OLX</span> &amp; <span class="text-emerald-400 font-medium">Casa Sapo</span>) ou abrir todos os portais selecionados de uma vez!
+                </div>
+            </div>
+        </section>
 
-      <input id="maxPreco" type="number" value="900" placeholder="Preço máximo (€)"
-        class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+        <!-- Painel de Filtros -->
+        <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 shadow-sm space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="sliders-horizontal" class="h-5 w-5 text-emerald-400"></i>
+                    <h2 class="text-base font-semibold text-white">Configure sua Busca</h2>
+                </div>
+                <button type="button" onclick="saveCurrentSearchToHistory()" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-700 hover:text-white">
+                    <i data-lucide="bookmark-plus" class="h-3.5 w-3.5 text-emerald-400"></i>
+                    Salvar busca no histórico
+                </button>
+            </div>
 
-      <button id="btnBuscar" type="submit"
-        class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-lg px-4 py-2 text-sm transition">
-        Buscar Anúncios
-      </button>
-    </form>
+            <!-- 1. Localização -->
+            <div class="space-y-2.5">
+                <label for="locationInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Localização (Cidade ou Freguesia)</label>
+                <div class="relative">
+                    <i data-lucide="map-pin" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" id="locationInput" value="Oliveira do Bairro" placeholder="Digite qualquer cidade ou freguesia de Portugal..." class="w-full rounded-xl border border-slate-700 bg-slate-950 py-3 pl-10 pr-4 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                </div>
+                <!-- Atalhos rápidos -->
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <span class="text-[11px] font-medium text-slate-500">Atalhos:</span>
+                    <button type="button" onclick="setLocation('Bustos')" class="loc-chip rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-emerald-500 hover:text-white">Bustos</button>
+                    <button type="button" onclick="setLocation('Oliveira do Bairro')" class="loc-chip rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-300 transition hover:border-emerald-400">Oliveira do Bairro</button>
+                    <button type="button" onclick="setLocation('Aveiro')" class="loc-chip rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-emerald-500 hover:text-white">Aveiro</button>
+                    <button type="button" onclick="setLocation('Ílhavo')" class="loc-chip rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-emerald-500 hover:text-white">Ílhavo</button>
+                    <button type="button" onclick="setLocation('Águeda')" class="loc-chip rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-emerald-500 hover:text-white">Águeda</button>
+                    <button type="button" onclick="setLocation('Anadia')" class="loc-chip rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-emerald-500 hover:text-white">Anadia</button>
+                    <button type="button" onclick="setLocation('Oiã')" class="loc-chip rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-emerald-500 hover:text-white">Oiã</button>
+                    <button type="button" onclick="setLocation('Vagos')" class="loc-chip rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-emerald-500 hover:text-white">Vagos</button>
+                    <button type="button" onclick="setLocation('Porto')" class="loc-chip rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-emerald-500 hover:text-white">Porto</button>
+                    <button type="button" onclick="setLocation('Lisboa')" class="loc-chip rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-emerald-500 hover:text-white">Lisboa</button>
+                </div>
+            </div>
 
-    <!-- Status -->
-    <div id="status" class="text-center text-slate-400 py-10 hidden"></div>
+            <!-- Grid de Tipologia, Orçamento e Tipo -->
+            <div class="grid grid-cols-1 gap-6 md:grid-cols-3">
 
-    <!-- Resultados -->
-    <div id="grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-  </div>
+                <!-- 2. Tipologia -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Tipologia</label>
+                    <div class="grid grid-cols-5 gap-1.5 rounded-xl border border-slate-800 bg-slate-950 p-1">
+                        <button type="button" onclick="setTypology('any')" data-val="any" class="typ-btn rounded-lg py-2 text-xs font-semibold text-slate-400 transition hover:text-white">Todas</button>
+                        <button type="button" onclick="setTypology('t0')" data-val="t0" class="typ-btn rounded-lg py-2 text-xs font-semibold text-slate-400 transition hover:text-white">T0</button>
+                        <button type="button" onclick="setTypology('t1')" data-val="t1" class="typ-btn rounded-lg bg-emerald-600 py-2 text-xs font-semibold text-white transition">T1</button>
+                        <button type="button" onclick="setTypology('t2')" data-val="t2" class="typ-btn rounded-lg py-2 text-xs font-semibold text-slate-400 transition hover:text-white">T2</button>
+                        <button type="button" onclick="setTypology('t3')" data-val="t3" class="typ-btn rounded-lg py-2 text-xs font-semibold text-slate-400 transition hover:text-white">T3+</button>
+                    </div>
+                </div>
 
-  <script>
-    const API_BASE =
-      window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost"
-        ? ""
-        : "https://SUA-API.onrender.com"; // <-- troque pela URL que o Render te der
+                <!-- 3. Tipo de Imóvel -->
+                <div class="space-y-2">
+                    <label for="propertyType" class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Tipo de Imóvel</label>
+                    <select id="propertyType" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                        <option value="all">Todos os tipos</option>
+                        <option value="apartamento" selected>Apartamento</option>
+                        <option value="moradia">Moradia / Casa</option>
+                        <option value="quarto">Quarto / Estúdio</option>
+                    </select>
+                </div>
 
-    const form = document.getElementById("searchForm");
-    const grid = document.getElementById("grid");
-    const status = document.getElementById("status");
-    const stats = document.getElementById("stats");
-    const btnBuscar = document.getElementById("btnBuscar");
+                <!-- 4. Orçamento Máximo -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label for="maxBudgetInput" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Orçamento Máximo (€/mês)</label>
+                        <div class="flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5">
+                            <input type="number" id="maxBudgetInput" value="750" min="300" max="2000" step="25" class="w-16 bg-transparent text-right text-sm font-bold text-emerald-400 focus:outline-none">
+                            <span class="text-xs font-bold text-emerald-400">€</span>
+                        </div>
+                    </div>
+                    <input type="range" id="maxBudgetSlider" min="300" max="2000" step="25" value="750" class="w-full mt-2">
+                    <div class="flex justify-between text-[10px] font-medium text-slate-500">
+                        <span>300€</span>
+                        <span>1.000€</span>
+                        <span>2.000€</span>
+                    </div>
+                </div>
+            </div>
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const cidade = document.getElementById("cidade").value.trim();
-      const tipologia = document.getElementById("tipologia").value;
-      const maxPreco = document.getElementById("maxPreco").value || 0;
+            <!-- 5. Checkboxes Extras -->
+            <div class="flex flex-wrap items-center gap-6 border-t border-slate-800 pt-4">
+                <label class="flex items-center gap-2.5 cursor-pointer text-sm text-slate-300 hover:text-white select-none">
+                    <input type="checkbox" id="chkFurnished" class="h-4 w-4 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500">
+                    <i data-lucide="armchair" class="h-4 w-4 text-emerald-400"></i>
+                    Apenas mobiliado
+                    <span class="text-[10px] text-slate-500">(quando suportado)</span>
+                </label>
 
-      grid.innerHTML = "";
-      stats.classList.add("hidden");
-      status.classList.remove("hidden");
-      status.innerHTML = "⏳ Abrindo os portais com Playwright e coletando os anúncios... (pode levar ~8–15s)";
-      btnBuscar.disabled = true;
-      btnBuscar.classList.add("opacity-60");
+                <label class="flex items-center gap-2.5 cursor-pointer text-sm text-slate-300 hover:text-white select-none">
+                    <input type="checkbox" id="chkGarage" class="h-4 w-4 rounded border-slate-600 bg-slate-950 text-emerald-500 focus:ring-emerald-500">
+                    <i data-lucide="car" class="h-4 w-4 text-blue-400"></i>
+                    Garagem / Estacionamento
+                    <span class="text-[10px] text-slate-500">(quando suportado)</span>
+                </label>
+            </div>
+        </section>
 
-      try {
-        const res = await fetch(
-          `${API_BASE}/api/buscar?cidade=${encodeURIComponent(cidade)}&tipologia=${encodeURIComponent(tipologia)}&max_preco=${maxPreco}`
-        );
-        const data = await res.json();
+        <!-- Barra de Ação Principal -->
+        <section class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 p-4 sm:p-5 shadow-lg">
+            <div class="flex items-center gap-3">
+                <button type="button" onclick="toggleAllPortals()" id="btnToggleAll" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-slate-700 hover:text-white">
+                    Desmarcar todos
+                </button>
+                <span class="text-xs text-slate-300">
+                    <strong id="selectedCount" class="text-emerald-400">8</strong> portais selecionados
+                </span>
+            </div>
 
-        document.getElementById("statTotal").textContent = data.total;
-        document.getElementById("statMedia").textContent = data.media_preco ? `${data.media_preco}€` : "—";
-        stats.classList.remove("hidden");
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <button type="button" id="btnLiveSearch" onclick="buscarAoVivo()" class="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:from-emerald-400 hover:to-teal-400 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed">
+                    <i data-lucide="radar" class="h-4 w-4"></i>
+                    <span>Buscar Anúncios ao Vivo</span>
+                </button>
 
-        if (!data.anuncios.length) {
-          status.innerHTML = "Nenhum anúncio encontrado (ou o site mudou os seletores / pediu captcha).";
-          return;
+                <button type="button" onclick="openSelectedPortals()" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-700 hover:border-emerald-500/50 active:scale-[0.99]">
+                    <i data-lucide="external-link" class="h-4 w-4 text-emerald-400"></i>
+                    Abrir Portais Selecionados
+                </button>
+            </div>
+        </section>
+
+        <!-- Resultados ao Vivo (Playwright API) -->
+        <section id="liveResultsSection" class="hidden rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6 shadow-sm space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
+                        <i data-lucide="radar" class="h-4 w-4"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-semibold text-white">Anúncios Coletados ao Vivo</h2>
+                        <p id="liveSubtitle" class="text-[11px] text-slate-400">OLX &amp; Casa Sapo via FastAPI + Playwright</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div id="liveStats" class="hidden flex flex-wrap items-center gap-2 text-xs">
+                        <div class="rounded-lg border border-slate-800 bg-slate-950 px-3 py-1.5">
+                            Total: <strong id="statTotal" class="text-white">0</strong>
+                        </div>
+                        <div class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5">
+                            Média: <strong id="statMedia" class="text-emerald-400">—</strong>
+                        </div>
+                    </div>
+                    <button type="button" onclick="document.getElementById('liveResultsSection').classList.add('hidden')" title="Fechar resultados" class="rounded-lg border border-slate-800 bg-slate-950 p-1.5 text-slate-400 transition hover:text-white hover:border-slate-700">
+                        <i data-lucide="x" class="h-4 w-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filtro de portal nos resultados -->
+            <div id="livePortalFilters" class="hidden flex flex-wrap items-center gap-2"></div>
+
+            <!-- Status / Loading / Erro -->
+            <div id="liveStatus" class="hidden rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-8 text-center text-sm text-slate-300"></div>
+
+            <!-- Grid de anúncios ao vivo -->
+            <div id="liveGrid" class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"></div>
+        </section>
+
+        <!-- Aviso sobre bloqueador de pop-ups -->
+        <div id="popupWarning" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <i data-lucide="alert-circle" class="h-4 w-4 text-amber-400 shrink-0"></i>
+                <span><strong>Aviso:</strong> Se apenas 1 aba abriu, seu navegador bloqueou os pop-ups múltiplos. Clique no ícone de pop-up bloqueado na barra de endereço e permita para este site, ou abra os cards individualmente abaixo.</span>
+            </div>
+            <button type="button" onclick="document.getElementById('popupWarning').classList.add('hidden')" class="text-amber-400 hover:text-amber-200">
+                <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+        </div>
+
+        <!-- Grid de Cards dos Portais -->
+        <section>
+            <div id="portalsGrid" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <!-- Cards injetados via JavaScript -->
+            </div>
+        </section>
+
+        <!-- Histórico de Buscas Recentes -->
+        <section class="rounded-2xl border border-slate-800 bg-slate-900 p-5 shadow-sm">
+            <div class="mb-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="history" class="h-4 w-4 text-slate-400"></i>
+                    <h2 class="text-sm font-semibold text-white">Histórico de Buscas Recentes</h2>
+                </div>
+                <button type="button" onclick="clearHistory()" id="btnClearHistory" class="text-xs font-medium text-slate-500 transition hover:text-rose-400">
+                    Limpar histórico
+                </button>
+            </div>
+
+            <div id="historyContainer" class="flex flex-wrap gap-2">
+                <!-- Chips de histórico -->
+            </div>
+            <p id="emptyHistoryMsg" class="text-xs text-slate-500">Nenhuma busca salva ainda. Clique em "Salvar busca no histórico", "Buscar Anúncios ao Vivo" ou "Abrir Portais Selecionados" para registrar aqui.</p>
+        </section>
+
+    </main>
+
+    <footer class="mt-8 border-t border-slate-900 py-6 text-center text-xs text-slate-500">
+        Buscador Unificado de Arrendamentos (Portugal) • Busca ao vivo via Playwright + links automáticos com base nos filtros escolhidos.
+    </footer>
+
+    <script>
+        const API_BASE =
+            window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost"
+                ? ""
+                : "https://SUA-API.onrender.com"; // <-- troque pela URL que o Render te der
+
+        const HISTORY_KEY = 'buscador_arrendamentos_pt_history_v1';
+
+        // Estado atual dos filtros
+        let state = {
+            location: 'Oliveira do Bairro',
+            typology: 't1',
+            propertyType: 'apartamento',
+            maxBudget: 750,
+            furnished: false,
+            garage: false
+        };
+
+        // Estado dos resultados ao vivo
+        let liveAds = [];
+        let activeLivePortal = 'Todos';
+
+        // Configuração dos 8 Portais
+        const PORTALS = [
+            {
+                id: 'idealista',
+                name: 'Idealista',
+                domain: 'idealista.pt',
+                badge: 'Mais Popular',
+                accent: 'from-lime-500/20 to-lime-900/10 border-lime-500/30',
+                iconBg: 'bg-lime-400 text-slate-950',
+                icon: 'home',
+                selected: true,
+                buildUrl: (s) => {
+                    const slug = slugify(s.location);
+                    const typePath = s.propertyType === 'moradia' ? 'arrendar-moradias' : (s.propertyType === 'quarto' ? 'arrendar-quartos' : 'arrendar-casas');
+                    const filters = [`preco-max_${s.maxBudget}`];
+                    if (s.typology === 't0') filters.push('t0');
+                    if (s.typology === 't1') filters.push('t1');
+                    if (s.typology === 't2') filters.push('t2');
+                    if (s.typology === 't3') filters.push('t3');
+                    if (s.furnished) filters.push('mobilado');
+                    if (s.garage) filters.push('com-garagem');
+                    return `https://www.idealista.pt/${typePath}/${slug}/com-${filters.join(',')}/`;
+                }
+            },
+            {
+                id: 'imovirtual',
+                name: 'Imovirtual',
+                domain: 'imovirtual.com',
+                badge: 'Grande Volume',
+                accent: 'from-sky-500/20 to-sky-900/10 border-sky-500/30',
+                iconBg: 'bg-sky-500 text-white',
+                icon: 'building-2',
+                selected: true,
+                buildUrl: (s) => {
+                    const slug = slugify(s.location);
+                    const prop = s.propertyType === 'moradia' ? 'moradia' : (s.propertyType === 'quarto' ? 'quarto' : 'apartamento');
+                    const params = new URLSearchParams();
+                    params.set('search[filter_float_price:to]', s.maxBudget);
+                    if (s.typology !== 'any') {
+                        const roomMap = { t0: '0', t1: '1', t2: '2', t3: '3' };
+                        params.set('search[filter_enum_rooms_num][0]', roomMap[s.typology]);
+                    }
+                    return `https://www.imovirtual.com/pt/resultados/arrendar/${prop}/${slug}?${params.toString()}`;
+                }
+            },
+            {
+                id: 'olx',
+                name: 'OLX Imóveis',
+                domain: 'olx.pt',
+                badge: 'Direto c/ Dono • API',
+                accent: 'from-purple-500/20 to-purple-900/10 border-purple-500/30',
+                iconBg: 'bg-purple-600 text-white',
+                icon: 'tag',
+                selected: true,
+                buildUrl: (s) => {
+                    const query = [s.location, s.typology !== 'any' ? s.typology.toUpperCase() : '', s.furnished ? 'mobilado' : '', s.garage ? 'garagem' : ''].filter(Boolean).join(' ');
+                    const qSlug = slugify(query);
+                    const cat = s.propertyType === 'quarto' ? 'quartos-para-aluguer' : 'apartamentos-para-alugar';
+                    return `https://www.olx.pt/imoveis/apartamento-casa-a-venda/${cat}/q-${qSlug}/?search%5Bfilter_float_price%3Ato%5D=${s.maxBudget}`;
+                }
+            },
+            {
+                id: 'casasapo',
+                name: 'Casa Sapo',
+                domain: 'casa.sapo.pt',
+                badge: 'Tradicional • API',
+                accent: 'from-emerald-500/20 to-emerald-900/10 border-emerald-500/30',
+                iconBg: 'bg-emerald-500 text-slate-950',
+                icon: 'key-round',
+                selected: true,
+                buildUrl: (s) => {
+                    const slug = slugify(s.location);
+                    const typ = s.typology !== 'any' ? `-${s.typology}` : '';
+                    const prop = s.propertyType === 'moradia' ? 'moradias' : (s.propertyType === 'quarto' ? 'quartos' : 'apartamentos');
+                    return `https://casa.sapo.pt/alugar-${prop}${typ}/${slug}/?pp=0-${s.maxBudget}`;
+                }
+            },
+            {
+                id: 'supercasa',
+                name: 'Supercasa',
+                domain: 'supercasa.pt',
+                badge: 'Rápido',
+                accent: 'from-orange-500/20 to-orange-900/10 border-orange-500/30',
+                iconBg: 'bg-orange-500 text-white',
+                icon: 'zap',
+                selected: true,
+                buildUrl: (s) => {
+                    const slug = slugify(s.location);
+                    const prop = s.propertyType === 'moradia' ? 'moradias' : (s.propertyType === 'quarto' ? 'quartos' : 'apartamentos');
+                    const typ = s.typology !== 'any' ? `/${s.typology}` : '';
+                    return `https://supercasa.pt/arrendar-${prop}${typ}/${slug}/com-preco-max_${s.maxBudget}`;
+                }
+            },
+            {
+                id: 'trovit',
+                name: 'Trovit Casas',
+                domain: 'casas.trovit.pt',
+                badge: 'Agregador',
+                accent: 'from-amber-500/20 to-amber-900/10 border-amber-500/30',
+                iconBg: 'bg-amber-500 text-slate-950',
+                icon: 'layers',
+                selected: true,
+                buildUrl: (s) => {
+                    const q = encodeURIComponent(`${s.propertyType !== 'all' ? s.propertyType : 'imovel'} ${s.typology !== 'any' ? s.typology.toUpperCase() : ''} ${s.location}`.trim());
+                    return `https://casas.trovit.pt/index.php/cod.search_homes/type.2/what_d.${q}/sug.0/isUserSearch.1/price_max.${s.maxBudget}`;
+                }
+            },
+            {
+                id: 'mitula',
+                name: 'Mitula Casas',
+                domain: 'casas.mitula.pt',
+                badge: 'Agregador',
+                accent: 'from-rose-500/20 to-rose-900/10 border-rose-500/30',
+                iconBg: 'bg-rose-500 text-white',
+                icon: 'search',
+                selected: true,
+                buildUrl: (s) => {
+                    const parts = ['arrendar', s.propertyType !== 'all' ? s.propertyType : 'casa', s.typology !== 'any' ? s.typology : '', slugify(s.location)].filter(Boolean);
+                    return `https://casas.mitula.pt/casas/${parts.join('-')}?maxPrice=${s.maxBudget}`;
+                }
+            },
+            {
+                id: 'facebook',
+                name: 'FB Marketplace',
+                domain: 'facebook.com/marketplace',
+                badge: 'Direto c/ Dono',
+                accent: 'from-blue-500/20 to-blue-900/10 border-blue-500/30',
+                iconBg: 'bg-blue-600 text-white',
+                icon: 'users',
+                selected: true,
+                buildUrl: (s) => {
+                    const q = encodeURIComponent(`arrendar ${s.typology !== 'any' ? s.typology.toUpperCase() : ''} ${s.location} ${s.furnished ? 'mobilado' : ''}`.trim());
+                    return `https://www.facebook.com/marketplace/search/?query=${q}&maxPrice=${s.maxBudget}`;
+                }
+            }
+        ];
+
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', () => {
+            bindInputs();
+            renderPortals();
+            renderHistory();
+            lucide.createIcons();
+        });
+
+        function slugify(text) {
+            return String(text || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '');
         }
 
-        status.classList.add("hidden");
-        grid.innerHTML = data.anuncios.map(item => `
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col justify-between hover:border-slate-700 transition">
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-medium px-2 py-1 rounded bg-slate-800 text-emerald-400">${item.portal}</span>
-                <span class="text-lg font-bold text-white">${item.preco_texto}</span>
-              </div>
-              <h3 class="font-medium text-sm text-slate-100 line-clamp-2 mb-1">${item.titulo}</h3>
-              <p class="text-xs text-slate-400 mb-4">📍 ${item.local}</p>
-            </div>
-            <a href="${item.link}" target="_blank"
-              class="block text-center bg-slate-800 hover:bg-emerald-500 hover:text-slate-950 text-sm font-medium py-2 rounded-lg transition">
-              Ver anúncio ↗
-            </a>
-          </div>
-        `).join("");
-      } catch (err) {
-        status.innerHTML = `Erro ao consultar a API: ${err.message}`;
-      } finally {
-        btnBuscar.disabled = false;
-        btnBuscar.classList.remove("opacity-60");
-      }
-    });
-  </script>
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function safeUrl(url) {
+            try {
+                const parsed = new URL(url);
+                return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : '#';
+            } catch {
+                return '#';
+            }
+        }
+
+        function bindInputs() {
+            const locInput = document.getElementById('locationInput');
+            locInput.addEventListener('input', (e) => {
+                state.location = e.target.value.trim() || 'Aveiro';
+                updateLocationChips();
+                renderPortals();
+            });
+
+            const propSelect = document.getElementById('propertyType');
+            propSelect.addEventListener('change', (e) => {
+                state.propertyType = e.target.value;
+                renderPortals();
+            });
+
+            const budgetSlider = document.getElementById('maxBudgetSlider');
+            const budgetInput = document.getElementById('maxBudgetInput');
+
+            budgetSlider.addEventListener('input', (e) => {
+                state.maxBudget = Number(e.target.value);
+                budgetInput.value = state.maxBudget;
+                renderPortals();
+            });
+
+            budgetInput.addEventListener('input', (e) => {
+                const val = Number(e.target.value) || 300;
+                state.maxBudget = val;
+                if (val >= 300 && val <= 2000) budgetSlider.value = val;
+                renderPortals();
+            });
+
+            document.getElementById('chkFurnished').addEventListener('change', (e) => {
+                state.furnished = e.target.checked;
+                renderPortals();
+            });
+
+            document.getElementById('chkGarage').addEventListener('change', (e) => {
+                state.garage = e.target.checked;
+                renderPortals();
+            });
+        }
+
+        function setLocation(city) {
+            state.location = city;
+            document.getElementById('locationInput').value = city;
+            updateLocationChips();
+            renderPortals();
+        }
+
+        function updateLocationChips() {
+            document.querySelectorAll('.loc-chip').forEach(btn => {
+                if (btn.textContent.trim().toLowerCase() === state.location.toLowerCase()) {
+                    btn.className = 'loc-chip rounded-lg border border-emerald-500/50 bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-300 transition hover:border-emerald-400';
+                } else {
+                    btn.className = 'loc-chip rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-emerald-500 hover:text-white';
+                }
+            });
+        }
+
+        function setTypology(val) {
+            state.typology = val;
+            document.querySelectorAll('.typ-btn').forEach(btn => {
+                if (btn.dataset.val === val) {
+                    btn.className = 'typ-btn rounded-lg bg-emerald-600 py-2 text-xs font-semibold text-white transition';
+                } else {
+                    btn.className = 'typ-btn rounded-lg py-2 text-xs font-semibold text-slate-400 transition hover:text-white';
+                }
+            });
+            renderPortals();
+        }
+
+        function togglePortalSelection(id) {
+            const p = PORTALS.find(x => x.id === id);
+            if (p) p.selected = !p.selected;
+            updateSelectedCount();
+        }
+
+        function toggleAllPortals() {
+            const allSelected = PORTALS.every(p => p.selected);
+            PORTALS.forEach(p => p.selected = !allSelected);
+            renderPortals();
+        }
+
+        function updateSelectedCount() {
+            const count = PORTALS.filter(p => p.selected).length;
+            document.getElementById('selectedCount').textContent = count;
+            document.getElementById('btnToggleAll').textContent = count === PORTALS.length ? 'Desmarcar todos' : 'Selecionar todos';
+        }
+
+        function getFilterSummary() {
+            const parts = [
+                state.location,
+                state.typology === 'any' ? 'Qualquer tip.' : state.typology.toUpperCase(),
+                `até ${state.maxBudget}€`
+            ];
+            if (state.furnished) parts.push('Mobiliado');
+            if (state.garage) parts.push('Garagem');
+            return parts.join(' • ');
+        }
+
+        // Busca ao vivo via FastAPI + Playwright
+        async function buscarAoVivo() {
+            const section = document.getElementById('liveResultsSection');
+            const statusEl = document.getElementById('liveStatus');
+            const gridEl = document.getElementById('liveGrid');
+            const statsEl = document.getElementById('liveStats');
+            const filtersEl = document.getElementById('livePortalFilters');
+            const subtitleEl = document.getElementById('liveSubtitle');
+            const btn = document.getElementById('btnLiveSearch');
+
+            const cidade = slugify(state.location) || 'aveiro';
+            const tipologia = state.typology === 'any' ? 'todos' : state.typology.toUpperCase();
+            const maxPreco = Number(state.maxBudget) || 0;
+
+            saveCurrentSearchToHistory(true);
+
+            section.classList.remove('hidden');
+            gridEl.innerHTML = '';
+            statsEl.classList.add('hidden');
+            filtersEl.classList.add('hidden');
+            statusEl.classList.remove('hidden');
+            subtitleEl.textContent = getFilterSummary();
+            statusEl.innerHTML = `
+                <div class="inline-flex flex-col items-center gap-2">
+                    <i data-lucide="loader-2" class="h-6 w-6 animate-spin text-emerald-400"></i>
+                    <p class="font-medium text-slate-200">Abrindo OLX e Casa Sapo com Playwright...</p>
+                    <p class="text-xs text-slate-500">Pode levar ~10–15s (ou ~30–50s se a API no Render estiver acordando).</p>
+                </div>
+            `;
+            btn.disabled = true;
+            btn.querySelector('span').textContent = 'Buscando...';
+            lucide.createIcons();
+
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            try {
+                const res = await fetch(
+                    `${API_BASE}/api/buscar?cidade=${encodeURIComponent(cidade)}&tipologia=${encodeURIComponent(tipologia)}&max_preco=${maxPreco}`
+                );
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                const data = await res.json();
+
+                liveAds = Array.isArray(data.anuncios) ? data.anuncios : [];
+                activeLivePortal = 'Todos';
+
+                document.getElementById('statTotal').textContent = data.total ?? liveAds.length;
+                document.getElementById('statMedia').textContent = data.media_preco ? `${data.media_preco}€` : '—';
+                statsEl.classList.remove('hidden');
+
+                if (!liveAds.length) {
+                    statusEl.innerHTML = `
+                        <div class="inline-flex flex-col items-center gap-2">
+                            <i data-lucide="search-x" class="h-6 w-6 text-slate-500"></i>
+                            <p class="text-slate-300">Nenhum anúncio encontrado ao vivo (ou o site mudou os seletores / pediu captcha).</p>
+                            <p class="text-xs text-slate-500">Tente abrir os portais manualmente nos cards abaixo.</p>
+                        </div>
+                    `;
+                    lucide.createIcons();
+                    return;
+                }
+
+                statusEl.classList.add('hidden');
+                renderLivePortalFilters();
+                renderLiveAds();
+                showToast(`${liveAds.length} anúncios encontrados ao vivo!`, 'success');
+            } catch (err) {
+                statusEl.innerHTML = `
+                    <div class="inline-flex flex-col items-center gap-2 text-rose-300">
+                        <i data-lucide="alert-triangle" class="h-6 w-6 text-rose-400"></i>
+                        <p class="font-medium">Erro ao consultar a API: ${escapeHtml(err.message)}</p>
+                        <p class="text-xs text-slate-400">Verifique se a API está rodando e se <code>API_BASE</code> está configurado corretamente.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                showToast('Falha ao consultar a API de busca ao vivo.', 'info');
+            } finally {
+                btn.disabled = false;
+                btn.querySelector('span').textContent = 'Buscar Anúncios ao Vivo';
+            }
+        }
+
+        function setLivePortalFilter(portalName) {
+            activeLivePortal = portalName;
+            renderLivePortalFilters();
+            renderLiveAds();
+        }
+
+        function renderLivePortalFilters() {
+            const filtersEl = document.getElementById('livePortalFilters');
+            const portals = ['Todos', ...new Set(liveAds.map(a => a.portal))];
+
+            if (portals.length <= 2) {
+                filtersEl.classList.add('hidden');
+                return;
+            }
+
+            filtersEl.classList.remove('hidden');
+            filtersEl.innerHTML = portals.map(name => {
+                const active = name === activeLivePortal;
+                const count = name === 'Todos' ? liveAds.length : liveAds.filter(a => a.portal === name).length;
+                const cls = active
+                    ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                    : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600 hover:text-white';
+                return `<button type="button" onclick="setLivePortalFilter('${escapeHtml(name)}')" class="rounded-lg border px-2.5 py-1 text-xs font-medium transition ${cls}">${escapeHtml(name)} (${count})</button>`;
+            }).join('');
+        }
+
+        function renderLiveAds() {
+            const gridEl = document.getElementById('liveGrid');
+            const filtered = activeLivePortal === 'Todos'
+                ? liveAds
+                : liveAds.filter(a => a.portal === activeLivePortal);
+
+            gridEl.innerHTML = filtered.map(item => {
+                const portalBadgeCls = item.portal === 'OLX'
+                    ? 'border-purple-500/30 bg-purple-500/15 text-purple-300'
+                    : 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300';
+                const href = safeUrl(item.link);
+                return `
+                    <article class="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-950 p-4 transition hover:-translate-y-0.5 hover:border-slate-700 hover:shadow-lg">
+                        <div>
+                            <div class="mb-3 flex items-center justify-between gap-2">
+                                <span class="rounded-md border px-2 py-0.5 text-[10px] font-semibold ${portalBadgeCls}">${escapeHtml(item.portal)}</span>
+                                <span class="text-base font-bold text-white">${escapeHtml(item.preco_texto)}</span>
+                            </div>
+                            <h3 class="mb-1.5 text-sm font-medium text-slate-100 line-clamp-2">${escapeHtml(item.titulo)}</h3>
+                            <p class="mb-4 flex items-center gap-1.5 text-xs text-slate-400">
+                                <i data-lucide="map-pin" class="h-3.5 w-3.5 text-emerald-400 shrink-0"></i>
+                                <span class="truncate">${escapeHtml(item.local)}</span>
+                            </p>
+                        </div>
+                        <a href="${href}" target="_blank" rel="noopener noreferrer"
+                            class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 hover:text-slate-950">
+                            Ver anúncio
+                            <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i>
+                        </a>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function renderPortals() {
+            const grid = document.getElementById('portalsGrid');
+            const summary = getFilterSummary();
+            grid.innerHTML = '';
+
+            PORTALS.forEach(portal => {
+                const url = portal.buildUrl(state);
+                const card = document.createElement('div');
+                card.className = `flex flex-col justify-between rounded-2xl border bg-gradient-to-br p-4 transition hover:-translate-y-0.5 hover:shadow-lg ${portal.accent}`;
+
+                card.innerHTML = `
+                    <div>
+                        <div class="mb-3 flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <div class="flex h-9 w-9 items-center justify-center rounded-xl shadow-sm ${portal.iconBg}">
+                                    <i data-lucide="${portal.icon}" class="h-4 w-4"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-sm font-bold text-white leading-tight">${portal.name}</h3>
+                                    <span class="text-[10px] text-slate-400">${portal.domain}</span>
+                                </div>
+                            </div>
+                            <input type="checkbox" ${portal.selected ? 'checked' : ''} onchange="togglePortalSelection('${portal.id}')" title="Incluir na abertura em massa" class="h-4 w-4 rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500 cursor-pointer">
+                        </div>
+
+                        <div class="mb-3">
+                            <span class="inline-block rounded-md bg-slate-950/60 px-2 py-0.5 text-[10px] font-medium text-slate-300 border border-slate-800">${portal.badge}</span>
+                        </div>
+
+                        <p class="mb-4 rounded-xl bg-slate-950/50 p-2.5 text-[11px] text-slate-300 border border-slate-800/80 leading-relaxed">
+                            <i data-lucide="filter" class="inline h-3 w-3 mr-1 text-emerald-400"></i>${escapeHtml(summary)}
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-2 mt-auto">
+                        <a href="${url}" target="_blank" rel="noopener noreferrer" onclick="saveCurrentSearchToHistory(true)" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-white">
+                            Abrir Busca
+                            <i data-lucide="external-link" class="h-3.5 w-3.5"></i>
+                        </a>
+                        <button type="button" onclick="copyPortalUrl('${url.replace(/'/g, "\\'")}', '${portal.name}')" title="Copiar link" class="inline-flex items-center justify-center rounded-xl border border-slate-700 bg-slate-900/90 p-2 text-slate-300 transition hover:bg-slate-800 hover:text-white">
+                            <i data-lucide="copy" class="h-4 w-4"></i>
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            updateSelectedCount();
+            lucide.createIcons();
+        }
+
+        function openSelectedPortals() {
+            const selected = PORTALS.filter(p => p.selected);
+            if (selected.length === 0) {
+                showToast('Selecione pelo menos um portal para abrir.', 'info');
+                return;
+            }
+
+            saveCurrentSearchToHistory(true);
+
+            let blocked = false;
+            selected.forEach(portal => {
+                const url = portal.buildUrl(state);
+                const win = window.open(url, '_blank', 'noopener,noreferrer');
+                if (!win || win.closed || typeof win.closed === 'undefined') {
+                    blocked = true;
+                }
+            });
+
+            if (blocked) {
+                document.getElementById('popupWarning').classList.remove('hidden');
+                showToast('Pop-ups múltiplos detectados! Verifique a barra de endereço.', 'info');
+            } else {
+                showToast(`${selected.length} portais abertos em novas abas!`, 'success');
+            }
+        }
+
+        function copyPortalUrl(url, name) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url)
+                    .then(() => showToast(`Link do ${name} copiado!`, 'success'))
+                    .catch(() => fallbackCopy(url, name));
+            } else {
+                fallbackCopy(url, name);
+            }
+        }
+
+        function fallbackCopy(url, name) {
+            const temp = document.createElement('textarea');
+            temp.value = url;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast(`Link do ${name} copiado!`, 'success');
+        }
+
+        // Histórico de buscas (localStorage)
+        function loadHistory() {
+            try {
+                return JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveCurrentSearchToHistory(silent = false) {
+            let history = loadHistory();
+            const key = `${state.location}|${state.typology}|${state.propertyType}|${state.maxBudget}|${state.furnished}|${state.garage}`;
+
+            // Evita duplicata imediata no topo
+            history = history.filter(item => item.key !== key);
+            history.unshift({
+                key,
+                ...state,
+                label: getFilterSummary(),
+                savedAt: Date.now()
+            });
+
+            history = history.slice(0, 10); // Mantém as últimas 10 buscas
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            renderHistory();
+
+            if (!silent) showToast('Busca salva no histórico!', 'success');
+        }
+
+        function applyHistoryItem(index) {
+            const history = loadHistory();
+            const item = history[index];
+            if (!item) return;
+
+            state.location = item.location;
+            state.typology = item.typology;
+            state.propertyType = item.propertyType;
+            state.maxBudget = item.maxBudget;
+            state.furnished = item.furnished;
+            state.garage = item.garage;
+
+            document.getElementById('locationInput').value = state.location;
+            document.getElementById('propertyType').value = state.propertyType;
+            document.getElementById('maxBudgetInput').value = state.maxBudget;
+            document.getElementById('maxBudgetSlider').value = Math.min(2000, Math.max(300, state.maxBudget));
+            document.getElementById('chkFurnished').checked = state.furnished;
+            document.getElementById('chkGarage').checked = state.garage;
+
+            updateLocationChips();
+            setTypology(state.typology);
+            showToast('Filtros restaurados!', 'success');
+        }
+
+        function clearHistory() {
+            localStorage.removeItem(HISTORY_KEY);
+            renderHistory();
+            showToast('Histórico limpo.', 'info');
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('historyContainer');
+            const emptyMsg = document.getElementById('emptyHistoryMsg');
+            const clearBtn = document.getElementById('btnClearHistory');
+            const history = loadHistory();
+
+            container.innerHTML = '';
+            if (history.length === 0) {
+                emptyMsg.classList.remove('hidden');
+                clearBtn.classList.add('hidden');
+                return;
+            }
+
+            emptyMsg.classList.add('hidden');
+            clearBtn.classList.remove('hidden');
+
+            history.forEach((item, idx) => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.onclick = () => applyHistoryItem(idx);
+                chip.className = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-emerald-500 hover:text-white';
+                chip.innerHTML = `<i data-lucide="rotate-ccw" class="h-3 w-3 text-emerald-400"></i> ${escapeHtml(item.label)}`;
+                container.appendChild(chip);
+            });
+            lucide.createIcons();
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colorClass = type === 'success'
+                ? 'border-emerald-500/40 bg-emerald-950/90 text-emerald-200'
+                : 'border-blue-500/40 bg-slate-900/95 text-slate-200';
+
+            toast.className = `pointer-events-auto flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 translate-y-2 opacity-0 ${colorClass}`;
+            toast.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle-2' : 'info'}" class="h-4 w-4"></i><span>${escapeHtml(message)}</span>`;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
 </body>
 </html>
