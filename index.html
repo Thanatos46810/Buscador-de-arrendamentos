@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radar de Arrendamentos (Live Scraper)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-6">
+  <div class="max-w-6xl mx-auto">
+    <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-emerald-400">Radar de Arrendamentos</h1>
+        <p class="text-sm text-slate-400">Busca ao vivo via Python + Playwright + FastAPI</p>
+      </div>
+      <div id="stats" class="hidden flex gap-4 text-sm">
+        <div class="bg-slate-900 border border-slate-800 px-4 py-2 rounded-lg">
+          Total: <strong id="statTotal" class="text-white">0</strong>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 px-4 py-2 rounded-lg">
+          Média: <strong id="statMedia" class="text-emerald-400">0€</strong>
+        </div>
+      </div>
+    </header>
+
+    <!-- Filtros -->
+    <form id="searchForm" class="bg-slate-900 border border-slate-800 p-4 rounded-xl grid grid-cols-1 md:grid-cols-4 gap-3 mb-6">
+      <input id="cidade" type="text" value="aveiro" placeholder="Cidade (ex: aveiro, oliveira-do-bairro)"
+        class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+
+      <select id="tipologia" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+        <option value="todos">Qualquer tipologia</option>
+        <option value="T0">T0</option>
+        <option value="T1">T1</option>
+        <option value="T2" selected>T2</option>
+        <option value="T3">T3</option>
+      </select>
+
+      <input id="maxPreco" type="number" value="900" placeholder="Preço máximo (€)"
+        class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+
+      <button id="btnBuscar" type="submit"
+        class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-lg px-4 py-2 text-sm transition">
+        Buscar Anúncios
+      </button>
+    </form>
+
+    <!-- Status -->
+    <div id="status" class="text-center text-slate-400 py-10 hidden"></div>
+
+    <!-- Resultados -->
+    <div id="grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById("searchForm");
+    const grid = document.getElementById("grid");
+    const status = document.getElementById("status");
+    const stats = document.getElementById("stats");
+    const btnBuscar = document.getElementById("btnBuscar");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const cidade = document.getElementById("cidade").value.trim();
+      const tipologia = document.getElementById("tipologia").value;
+      const maxPreco = document.getElementById("maxPreco").value || 0;
+
+      grid.innerHTML = "";
+      stats.classList.add("hidden");
+      status.classList.remove("hidden");
+      status.innerHTML = "⏳ Abrindo os portais com Playwright e coletando os anúncios... (pode levar ~8–15s)";
+      btnBuscar.disabled = true;
+      btnBuscar.classList.add("opacity-60");
+
+      try {
+        const res = await fetch(`/api/buscar?cidade=${encodeURIComponent(cidade)}&tipologia=${encodeURIComponent(tipologia)}&max_preco=${maxPreco}`);
+        const data = await res.json();
+
+        document.getElementById("statTotal").textContent = data.total;
+        document.getElementById("statMedia").textContent = data.media_preco ? `${data.media_preco}€` : "—";
+        stats.classList.remove("hidden");
+
+        if (!data.anuncios.length) {
+          status.innerHTML = "Nenhum anúncio encontrado (ou o site mudou os seletores / pediu captcha).";
+          return;
+        }
+
+        status.classList.add("hidden");
+        grid.innerHTML = data.anuncios.map(item => `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col justify-between hover:border-slate-700 transition">
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-medium px-2 py-1 rounded bg-slate-800 text-emerald-400">${item.portal}</span>
+                <span class="text-lg font-bold text-white">${item.preco_texto}</span>
+              </div>
+              <h3 class="font-medium text-sm text-slate-100 line-clamp-2 mb-1">${item.titulo}</h3>
+              <p class="text-xs text-slate-400 mb-4">📍 ${item.local}</p>
+            </div>
+            <a href="${item.link}" target="_blank"
+              class="block text-center bg-slate-800 hover:bg-emerald-500 hover:text-slate-950 text-sm font-medium py-2 rounded-lg transition">
+              Ver anúncio ↗
+            </a>
+          </div>
+        `).join("");
+      } catch (err) {
+        status.innerHTML = `Erro ao consultar a API: ${err.message}`;
+      } finally {
+        btnBuscar.disabled = false;
+        btnBuscar.classList.remove("opacity-60");
+      }
+    });
+  </script>
+</body>
+</html>
