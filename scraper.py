@@ -108,8 +108,8 @@ async def buscar_casasapo(page, cidade: str, tipologia: str, max_preco: int) -> 
 
 async def executar_busca(cidade: str, tipologia: str = "todos", max_preco: int = 0) -> list[dict]:
     async with async_playwright() as p:
-        # Dica: se algum site pedir captcha, troque headless=True para headless=False
-        browser = await p.chromium.launch(headless=False)
+        # Dica: se algum site pedir captcha localmente, troque headless=True para headless=False
+        browser = await p.chromium.launch(headless=True)
         context = await browser.new_context(
             user_agent=USER_AGENT,
             locale="pt-PT",
