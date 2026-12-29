@@ -335,6 +335,65 @@
         Buscador Unificado de Arrendamentos (Portugal) • Busca ao vivo via Playwright + links automáticos com base nos filtros escolhidos.
     </footer>
 
+    <!-- Modal / Lightbox de Fotos (sem sair do site) -->
+    <div id="photoModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-sm p-3 sm:p-6" onclick="if (event.target === this) closePhotoModal()" role="dialog" aria-modal="true" aria-labelledby="photoModalTitle">
+        <div class="flex w-full max-w-4xl max-h-[92vh] flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl">
+            <!-- Cabeçalho -->
+            <div class="flex items-start justify-between gap-3 border-b border-slate-800 px-4 py-3 sm:px-5">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                        <span id="photoModalPortal" class="rounded-md border px-2 py-0.5 text-[10px] font-semibold"></span>
+                        <span id="photoModalPrice" class="text-sm font-bold text-emerald-400"></span>
+                        <span id="photoModalCounter" class="text-[11px] font-medium text-slate-400"></span>
+                    </div>
+                    <h3 id="photoModalTitle" class="truncate text-sm sm:text-base font-semibold text-white"></h3>
+                    <p id="photoModalLocation" class="truncate text-xs text-slate-400"></p>
+                </div>
+                <button type="button" onclick="closePhotoModal()" title="Fechar (Esc)" class="shrink-0 rounded-lg border border-slate-700 bg-slate-800 p-2 text-slate-300 transition hover:bg-slate-700 hover:text-white">
+                    <i data-lucide="x" class="h-4 w-4"></i>
+                </button>
+            </div>
+
+            <!-- Palco da Imagem -->
+            <div class="relative flex min-h-[280px] flex-1 items-center justify-center bg-slate-950 px-2 py-3 sm:min-h-[380px]">
+                <img id="photoModalImg" src="" alt="" referrerpolicy="no-referrer" class="hidden max-h-[58vh] w-auto max-w-full rounded-lg object-contain select-none" />
+
+                <div id="photoModalEmpty" class="hidden flex flex-col items-center gap-2 px-6 py-10 text-center text-slate-400">
+                    <i data-lucide="image-off" class="h-8 w-8 text-slate-600"></i>
+                    <p id="photoModalEmptyText" class="text-sm">Nenhuma foto encontrada para este anúncio.</p>
+                </div>
+
+                <!-- Status de carregamento em background -->
+                <div id="photoModalLoading" class="hidden absolute top-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-emerald-300 shadow-lg backdrop-blur">
+                    <i data-lucide="loader-2" class="h-3.5 w-3.5 animate-spin"></i>
+                    <span id="photoModalLoadingText">Carregando galeria completa...</span>
+                </div>
+
+                <!-- Navegação Anterior / Próxima -->
+                <button type="button" id="photoModalPrev" onclick="prevPhoto()" title="Anterior (←)" class="hidden absolute left-3 top-1/2 -translate-y-1/2 rounded-full border border-slate-700 bg-slate-900/80 p-2.5 text-white backdrop-blur transition hover:bg-emerald-500 hover:text-slate-950 hover:border-emerald-400">
+                    <i data-lucide="chevron-left" class="h-5 w-5"></i>
+                </button>
+                <button type="button" id="photoModalNext" onclick="nextPhoto()" title="Próxima (→)" class="hidden absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-slate-700 bg-slate-900/80 p-2.5 text-white backdrop-blur transition hover:bg-emerald-500 hover:text-slate-950 hover:border-emerald-400">
+                    <i data-lucide="chevron-right" class="h-5 w-5"></i>
+                </button>
+            </div>
+
+            <!-- Miniaturas -->
+            <div id="photoModalThumbs" class="hidden flex gap-2 overflow-x-auto border-t border-slate-800 bg-slate-900/95 px-4 py-2.5"></div>
+
+            <!-- Rodapé com hyperlink para contactar anunciante -->
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-900 px-4 py-3 sm:px-5">
+                <p class="text-[11px] text-slate-400">Use as setas ← → do teclado para navegar nas fotos.</p>
+                <a id="photoModalContact" href="#" target="_blank" rel="noopener noreferrer"
+                    class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400">
+                    <i data-lucide="message-circle" class="h-3.5 w-3.5"></i>
+                    <span id="photoModalContactLabel">Contactar anunciante</span>
+                    <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+
     <script>
         const API_BASE =
             window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost"
@@ -640,6 +699,7 @@
 
             const cidade = slugify(state.location) || 'aveiro';
             const tipologia = state.typology === 'any' ? 'todos' : state.typology.toUpperCase();
+            const tipo = state.propertyType || 'all';
             const maxPreco = Number(state.maxBudget) || 0;
 
             saveCurrentSearchToHistory(true);
@@ -665,7 +725,7 @@
 
             try {
                 const res = await fetch(
-                    `${API_BASE}/api/buscar?cidade=${encodeURIComponent(cidade)}&tipologia=${encodeURIComponent(tipologia)}&max_preco=${maxPreco}`
+                    `${API_BASE}/api/buscar?cidade=${encodeURIComponent(cidade)}&tipologia=${encodeURIComponent(tipologia)}&max_preco=${maxPreco}&tipo=${encodeURIComponent(tipo)}`
                 );
                 if (!res.ok) {
                     throw new Error(`HTTP ${res.status}`);
@@ -744,34 +804,278 @@
                 : liveAds.filter(a => a.portal === activeLivePortal);
 
             gridEl.innerHTML = filtered.map(item => {
+                const realIdx = liveAds.indexOf(item);
                 const portalBadgeCls = item.portal === 'OLX'
-                    ? 'border-purple-500/30 bg-purple-500/15 text-purple-300'
-                    : 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300';
+                    ? 'border-purple-500/40 bg-purple-950/85 text-purple-200'
+                    : 'border-emerald-500/40 bg-emerald-950/85 text-emerald-200';
                 const href = safeUrl(item.link);
+                const coverRaw = item.imagem || (Array.isArray(item.imagens) && item.imagens[0]) || '';
+                const coverUrl = coverRaw ? safeUrl(coverRaw) : '';
+                const hasCover = coverUrl && coverUrl !== '#';
+
                 return `
-                    <article class="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-950 p-4 transition hover:-translate-y-0.5 hover:border-slate-700 hover:shadow-lg">
-                        <div>
-                            <div class="mb-3 flex items-center justify-between gap-2">
-                                <span class="rounded-md border px-2 py-0.5 text-[10px] font-semibold ${portalBadgeCls}">${escapeHtml(item.portal)}</span>
-                                <span class="text-base font-bold text-white">${escapeHtml(item.preco_texto)}</span>
+                    <article class="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 transition hover:-translate-y-0.5 hover:border-slate-700 hover:shadow-lg">
+                        <button type="button" onclick="openPhotoModal(${realIdx})" title="Abrir galeria de fotos sem sair do site"
+                            class="relative block aspect-[16/10] w-full overflow-hidden bg-slate-900 text-left focus:outline-none">
+                            ${hasCover
+                                ? `<img src="${coverUrl}" alt="${escapeHtml(item.titulo)}" referrerpolicy="no-referrer" loading="lazy"
+                                    onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');"
+                                    class="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                                   <div class="hidden h-full w-full flex-col items-center justify-center gap-1.5 text-slate-500">
+                                       <i data-lucide="camera" class="h-6 w-6"></i>
+                                       <span class="text-[11px]">Abrir fotos</span>
+                                   </div>`
+                                : `<div class="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-500">
+                                       <i data-lucide="camera" class="h-6 w-6"></i>
+                                       <span class="text-[11px]">Carregar fotos do anúncio</span>
+                                   </div>`
+                            }
+                            <span class="absolute left-2.5 top-2.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm ${portalBadgeCls}">${escapeHtml(item.portal)}</span>
+                            <span class="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-950/80 px-2 py-1 text-[10px] font-medium text-slate-100 backdrop-blur-sm transition group-hover:border-emerald-500/60 group-hover:text-emerald-300">
+                                <i data-lucide="images" class="h-3 w-3"></i>
+                                Ver fotos
+                            </span>
+                        </button>
+
+                        <div class="flex flex-1 flex-col justify-between p-4">
+                            <div>
+                                <div class="mb-1.5 flex items-baseline justify-between gap-2">
+                                    <span class="text-lg font-bold text-white">${escapeHtml(item.preco_texto)}</span>
+                                </div>
+                                <h3 class="mb-1.5 text-sm font-medium text-slate-100 line-clamp-2">${escapeHtml(item.titulo)}</h3>
+                                <p class="mb-4 flex items-center gap-1.5 text-xs text-slate-400">
+                                    <i data-lucide="map-pin" class="h-3.5 w-3.5 text-emerald-400 shrink-0"></i>
+                                    <span class="truncate">${escapeHtml(item.local)}</span>
+                                </p>
                             </div>
-                            <h3 class="mb-1.5 text-sm font-medium text-slate-100 line-clamp-2">${escapeHtml(item.titulo)}</h3>
-                            <p class="mb-4 flex items-center gap-1.5 text-xs text-slate-400">
-                                <i data-lucide="map-pin" class="h-3.5 w-3.5 text-emerald-400 shrink-0"></i>
-                                <span class="truncate">${escapeHtml(item.local)}</span>
-                            </p>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="openPhotoModal(${realIdx})"
+                                    class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/60 hover:text-white">
+                                    <i data-lucide="images" class="h-3.5 w-3.5 text-emerald-400"></i>
+                                    Ver fotos
+                                </button>
+                                <a href="${href}" target="_blank" rel="noopener noreferrer"
+                                    class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 hover:text-slate-950">
+                                    Contactar
+                                    <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i>
+                                </a>
+                            </div>
                         </div>
-                        <a href="${href}" target="_blank" rel="noopener noreferrer"
-                            class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 hover:text-slate-950">
-                            Ver anúncio
-                            <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i>
-                        </a>
                     </article>
                 `;
             }).join('');
 
             lucide.createIcons();
         }
+
+        // Lightbox / Galeria de fotos no próprio site
+        const galleryCache = new Map();
+        let modalState = {
+            open: false,
+            adIndex: -1,
+            photos: [],
+            current: 0,
+            requestId: 0,
+        };
+
+        async function openPhotoModal(adIndex) {
+            const ad = liveAds[adIndex];
+            if (!ad) return;
+
+            const modal = document.getElementById('photoModal');
+            const portalBadge = document.getElementById('photoModalPortal');
+            const contactBtn = document.getElementById('photoModalContact');
+            const contactLabel = document.getElementById('photoModalContactLabel');
+            const loadingEl = document.getElementById('photoModalLoading');
+            const loadingText = document.getElementById('photoModalLoadingText');
+
+            const initial = [];
+            const seen = new Set();
+            [ad.imagem, ...(Array.isArray(ad.imagens) ? ad.imagens : [])].forEach(u => {
+                const safe = safeUrl(u);
+                if (safe !== '#' && !seen.has(safe)) {
+                    seen.add(safe);
+                    initial.push(safe);
+                }
+            });
+
+            const requestId = Date.now();
+            modalState = {
+                open: true,
+                adIndex,
+                photos: initial,
+                current: 0,
+                requestId,
+            };
+
+            portalBadge.textContent = ad.portal || 'Portal';
+            portalBadge.className = ad.portal === 'OLX'
+                ? 'rounded-md border border-purple-500/40 bg-purple-500/15 px-2 py-0.5 text-[10px] font-semibold text-purple-300'
+                : 'rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300';
+
+            document.getElementById('photoModalTitle').textContent = ad.titulo || 'Anúncio';
+            document.getElementById('photoModalPrice').textContent = ad.preco_texto || '';
+            document.getElementById('photoModalLocation').textContent = ad.local || '';
+            contactBtn.href = safeUrl(ad.link);
+            contactLabel.textContent = `Contactar anunciante no ${ad.portal || 'site'}`;
+
+            modal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+            renderPhotoModalStage();
+
+            // Se já temos cache completo dessa URL, usa na hora
+            const adUrl = safeUrl(ad.link);
+            if (adUrl === '#') {
+                loadingEl.classList.add('hidden');
+                return;
+            }
+
+            if (galleryCache.has(adUrl)) {
+                mergeGalleryPhotos(galleryCache.get(adUrl));
+                loadingEl.classList.add('hidden');
+                renderPhotoModalStage();
+                return;
+            }
+
+            loadingText.textContent = initial.length
+                ? 'Carregando galeria completa...'
+                : 'Buscando fotos do anúncio...';
+            loadingEl.classList.remove('hidden');
+            lucide.createIcons();
+
+            try {
+                const res = await fetch(`${API_BASE}/api/fotos?url=${encodeURIComponent(adUrl)}`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                const fetched = Array.isArray(data.fotos)
+                    ? data.fotos.map(safeUrl).filter(u => u !== '#')
+                    : [];
+
+                galleryCache.set(adUrl, fetched);
+                if (modalState.open && modalState.requestId === requestId) {
+                    mergeGalleryPhotos(fetched);
+                    renderPhotoModalStage();
+                }
+            } catch (err) {
+                if (modalState.open && modalState.requestId === requestId && !modalState.photos.length) {
+                    document.getElementById('photoModalEmptyText').textContent =
+                        'Não foi possível carregar as fotos automaticamente. Use o botão abaixo para abrir o anúncio.';
+                }
+            } finally {
+                if (modalState.requestId === requestId) {
+                    loadingEl.classList.add('hidden');
+                }
+            }
+        }
+
+        function photoDedupKey(url) {
+            const low = String(url || '').toLowerCase();
+            if (low.includes('olxcdn.com')) {
+                return low.replace('olxcdn.com:443/', 'olxcdn.com/').split(';')[0];
+            }
+            if (low.includes('media.casasapo.pt/z')) {
+                return low.replace(/\/z\d+x\d+\//, '/');
+            }
+            return low;
+        }
+
+        function mergeGalleryPhotos(extra) {
+            const seen = new Set(modalState.photos.map(photoDedupKey));
+            extra.forEach(u => {
+                const key = photoDedupKey(u);
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    modalState.photos.push(u);
+                }
+            });
+            if (modalState.current >= modalState.photos.length) {
+                modalState.current = 0;
+            }
+        }
+
+        function renderPhotoModalStage() {
+            const img = document.getElementById('photoModalImg');
+            const empty = document.getElementById('photoModalEmpty');
+            const counter = document.getElementById('photoModalCounter');
+            const prevBtn = document.getElementById('photoModalPrev');
+            const nextBtn = document.getElementById('photoModalNext');
+            const thumbs = document.getElementById('photoModalThumbs');
+
+            const total = modalState.photos.length;
+            if (!total) {
+                img.classList.add('hidden');
+                img.src = '';
+                empty.classList.remove('hidden');
+                counter.textContent = '';
+                prevBtn.classList.add('hidden');
+                nextBtn.classList.add('hidden');
+                thumbs.classList.add('hidden');
+                thumbs.innerHTML = '';
+                lucide.createIcons();
+                return;
+            }
+
+            empty.classList.add('hidden');
+            img.classList.remove('hidden');
+            img.src = modalState.photos[modalState.current];
+            img.alt = `${document.getElementById('photoModalTitle').textContent} — Foto ${modalState.current + 1}`;
+            counter.textContent = `• Foto ${modalState.current + 1} de ${total}`;
+
+            if (total > 1) {
+                prevBtn.classList.remove('hidden');
+                nextBtn.classList.remove('hidden');
+                thumbs.classList.remove('hidden');
+                thumbs.innerHTML = modalState.photos.map((u, idx) => {
+                    const active = idx === modalState.current;
+                    const cls = active
+                        ? 'border-emerald-400 ring-2 ring-emerald-500/40 opacity-100'
+                        : 'border-slate-700 opacity-60 hover:opacity-100';
+                    return `<button type="button" onclick="selectPhoto(${idx})" class="shrink-0 overflow-hidden rounded-lg border transition ${cls}">
+                        <img src="${u}" alt="Miniatura ${idx + 1}" referrerpolicy="no-referrer" class="h-14 w-20 object-cover" />
+                    </button>`;
+                }).join('');
+            } else {
+                prevBtn.classList.add('hidden');
+                nextBtn.classList.add('hidden');
+                thumbs.classList.add('hidden');
+                thumbs.innerHTML = '';
+            }
+
+            lucide.createIcons();
+        }
+
+        function prevPhoto() {
+            if (modalState.photos.length < 2) return;
+            modalState.current = (modalState.current - 1 + modalState.photos.length) % modalState.photos.length;
+            renderPhotoModalStage();
+        }
+
+        function nextPhoto() {
+            if (modalState.photos.length < 2) return;
+            modalState.current = (modalState.current + 1) % modalState.photos.length;
+            renderPhotoModalStage();
+        }
+
+        function selectPhoto(idx) {
+            if (idx < 0 || idx >= modalState.photos.length) return;
+            modalState.current = idx;
+            renderPhotoModalStage();
+        }
+
+        function closePhotoModal() {
+            modalState.open = false;
+            modalState.requestId = 0;
+            document.getElementById('photoModal').classList.add('hidden');
+            document.getElementById('photoModalLoading').classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!modalState.open) return;
+            if (e.key === 'Escape') closePhotoModal();
+            else if (e.key === 'ArrowLeft') prevPhoto();
+            else if (e.key === 'ArrowRight') nextPhoto();
+        });
 
         function renderPortals() {
             const grid = document.getElementById('portalsGrid');
